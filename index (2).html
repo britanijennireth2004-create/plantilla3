@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCTI · Gestión de Proyectos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%2300FF00%22><path d=%22M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z%22/></svg>">
+  <!-- Fluent UI Web Components -->
+  <script type="module" src="https://unpkg.com/@fluentui/web-components"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* (los estilos se mantienen exactamente igual que en tu archivo original) */
+    :root {
+      --primary-color: #00FF00;        /* Verde brillante */
+      --secondary-color: #001100;       /* Verde oscuro */
+      --accent-color: #003300;          /* Verde medio */
+      --light-color: #f1faee;
+      --background-light: #f5f5f5;
+      --text-dark: #212529;
+      --text-light: #f1faee;
+      --sidebar-bg: #001100;            /* Verde oscuro */
+      --sidebar-text: #f1faee;
+      --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      --transition: all 0.3s ease;
+      --success-color: #2a9d8f;
+      --warning-color: #e9c46a;
+      --login-primary: #001100;
+      --login-secondary: #003300;
+      --login-accent: #00FF00;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    body {
+      background-color: var(--background-light);
+      min-height: 100vh;
+      position: relative;
+      overflow: hidden;
+    }
+    body:not(.login-mode)::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      filter: blur(12px);
+      transform: scale(1.05);
+      z-index: -2;
+    }
+    body:not(.login-mode)::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.151);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: -1;
+    }
+    body.login-mode {
+      background-color: white !important;
+    }
+    body.login-mode::before,
+    body.login-mode::after {
+      display: none;
+    }
+    /* SPLASH SCREEN */
+    #splashScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, var(--secondary-color) 0%, #002200 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #splashScreen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .splash-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: fadeInUp 0.8s ease-out;
+    }
+    .splash-logo-container {
+      position: relative;
+      margin-bottom: 2.5rem;
+    }
+    .splash-logo-outer {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+    .splash-logo-outer::before {
+      content: '';
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      right: -2px;
+      bottom: -2px;
+      background: linear-gradient(45deg, var(--primary-color), var(--secondary-color), var(--accent-color));
+      border-radius: 50%;
+      z-index: -1;
+      animation: rotate 3s linear infinite;
+    }
+    .splash-logo-inner {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--secondary-color) 0%, #002200 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 2.5rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .splash-text-container {
+      text-align: center;
+      color: white;
+    }
+    .splash-title {
+      font-size: 2rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(to right, white, var(--light-color));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .splash-subtitle {
+      font-size: 1rem;
+      opacity: 0.9;
+      margin-bottom: 2rem;
+      font-weight: 300;
+    }
+    .splash-progress {
+      width: 400px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+    .splash-progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(to right, var(--primary-color), #80ff80);
+      border-radius: 2px;
+      animation: progressLoad 2.5s ease-in-out;
+    }
+    @keyframes rotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes progressLoad {
+      0% { width: 0%; }
+      70% { width: 100%; }
+      100% { width: 100%; }
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* LOGIN */
+    .login-container {
+      display: flex;
+      width: 100%;
+      max-width: 900px;
+      height: 500px;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+      background-color: white;
+      position: absolute;
+      z-index: 1;
+      margin: auto;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .left-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 2rem;
+      background-color: white;
+    }
+    .right-panel {
+      flex: 1;
+      background: linear-gradient(rgba(0, 17, 0, 0.8), rgba(0, 255, 0, 0.8)), url('https://plus.unsplash.com/premium_photo-1726754457459-d2dfa2e3a434?q=80&w=870&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D');
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: var(--text-light);
+      text-align: center;
+      padding: 2rem;
+    }
+    .login-form { width: 100%; }
+    .welcome-text { margin-bottom: 2rem; }
+    .welcome-text h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      color: var(--secondary-color);
+      margin-bottom: 0.5rem;
+    }
+    .welcome-text p {
+      color: #6c757d;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    fluent-text-field { width: 100%; margin-bottom: 1.5rem; }
+    .sign-in-btn {
+      width: 100%;
+      background-color: var(--primary-color);
+      color: #001100;
+      border: none;
+      padding: 0.75rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: var(--transition);
+      margin-bottom: 1.5rem;
+    }
+    .sign-in-btn:hover { background-color: #00cc00; }
+    .signup-link { text-align: center; margin-bottom: 2rem; }
+    .signup-link span { color: #6c757d; }
+    fluent-anchor { color: var(--primary-color); font-weight: 600; margin-left: 0.25rem; }
+    /* DASHBOARD LAYOUT */
+    .dashboard-container {
+      display: flex;
+      height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+    .sidebar {
+      width: 250px;
+      background-color: var(--sidebar-bg);
+      color: var(--sidebar-text);
+      display: flex;
+      flex-direction: column;
+      transition: var(--transition);
+      z-index: 10;
+    }
+    .sidebar-header {
+      padding: 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .logo {
+      width: 40px;
+      height: 40px;
+      background-color: var(--primary-color);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: #001100;
+    }
+    .sidebar-title { font-size: 1.25rem; font-weight: 600; }
+    .sidebar-menu { flex: 1; padding: 1.5rem 0; overflow-y: auto; }
+    .menu-item {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1.5rem;
+      color: var(--sidebar-text);
+      text-decoration: none;
+      transition: var(--transition);
+    }
+    .menu-item:hover { background-color: rgba(255, 255, 255, 0.1); }
+    .menu-item.active {
+      background-color: rgba(0, 255, 0, 0.3);
+      border-left: 4px solid var(--primary-color);
+    }
+    .menu-item-icon { margin-right: 0.75rem; width: 20px; height: 20px; }
+    .accordion-menu { width: 100%; }
+    .accordion-item { border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+    .accordion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      color: var(--sidebar-text);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .accordion-header:hover { background-color: rgba(255, 255, 255, 0.1); }
+    .accordion-header.active { background-color: rgba(0, 255, 0, 0.3); }
+    .accordion-title { display: flex; align-items: center; }
+    .accordion-icon { margin-right: 0.75rem; width: 20px; height: 20px; }
+    .accordion-arrow { transition: transform 0.3s ease; }
+    .accordion-arrow.rotated { transform: rotate(180deg); }
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .accordion-content.active { max-height: 300px; overflow-y: auto; }
+    .accordion-submenu { padding: 0.5rem 0; }
+    .submenu-item {
+      display: flex;
+      align-items: center;
+      padding: 0.5rem 1.5rem 0.5rem 3.5rem;
+      color: var(--sidebar-text);
+      text-decoration: none;
+      transition: var(--transition);
+      font-size: 0.9rem;
+    }
+    .submenu-item:hover { background-color: rgba(255, 255, 255, 0.05); }
+    .sidebar-footer {
+      padding: 1.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .logout-btn {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      padding: 0.75rem;
+      background-color: transparent;
+      color: var(--sidebar-text);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 1rem;
+    }
+    .logout-btn:hover { background-color: rgba(255, 255, 255, 0.1); }
+    .logout-icon { margin-right: 0.75rem; }
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .header {
+      background-color: white;
+      padding: 1rem 2rem;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+    }
+    .header-title { font-size: 1.5rem; font-weight: 600; color: var(--secondary-color); }
+    .header-actions { display: flex; align-items: center; gap: 1rem; }
+    .search-bar { position: relative; }
+    .search-input {
+      padding: 0.5rem 2.5rem 0.5rem 1rem;
+      border: 1px solid #dee2e6;
+      border-radius: 20px;
+      width: 250px;
+      transition: var(--transition);
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(0, 255, 0, 0.2);
+    }
+    .search-icon {
+      position: absolute;
+      right: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #6c757d;
+    }
+    .user-avatar-container { width: 36px; height: 36px; }
+    .user-avatar-fallback {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background-color: var(--primary-color);
+      color: #001100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .user-name { font-weight: 500; }
+    .dashboard-content { flex: 1; padding: 2rem; overflow-y: auto; }
+    /* Stats cards actualizadas para proyectos */
+    .stats-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background-color: white;
+      border-radius: 8px;
+      padding: 1.5rem;
+      box-shadow: var(--card-shadow);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 5px;
+      height: 100%;
+      background-color: var(--primary-color);
+    }
+    .stat-card:nth-child(2)::before { background-color: var(--success-color); }
+    .stat-card:nth-child(3)::before { background-color: var(--warning-color); }
+    .stat-card:nth-child(4)::before { background-color: var(--secondary-color); }
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .stat-title { font-size: 0.9rem; color: #6c757d; }
+    .stat-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+    .stat-card:nth-child(1) .stat-icon { background-color: var(--primary-color); color: #001100; }
+    .stat-card:nth-child(2) .stat-icon { background-color: var(--success-color); }
+    .stat-card:nth-child(3) .stat-icon { background-color: var(--warning-color); }
+    .stat-card:nth-child(4) .stat-icon { background-color: var(--secondary-color); }
+    .stat-value { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .stat-change { font-size: 0.85rem; display: flex; align-items: center; }
+    .stat-change.positive { color: var(--success-color); }
+    .stat-change.negative { color: var(--primary-color); }
+    .data-container {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .chart-container, .recent-activity {
+      background-color: white;
+      border-radius: 8px;
+      padding: 1.5rem;
+      box-shadow: var(--card-shadow);
+    }
+    .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 1rem; color: var(--secondary-color); }
+    .chart-wrapper { height: 300px; position: relative; }
+    .activity-list { list-style: none; }
+    .activity-item {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid #f1f3f5;
+      display: flex;
+      align-items: center;
+    }
+    .activity-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: #f8f9fa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 1rem;
+      color: var(--secondary-color);
+    }
+    .activity-content { flex: 1; }
+    .activity-title { font-weight: 500; margin-bottom: 0.25rem; }
+    .activity-time { font-size: 0.8rem; color: #6c757d; }
+    .page-content { display: none; }
+    .page-content.active { display: block; }
+    .menu-toggle { display: none; background-color: transparent; border: none; cursor: pointer; }
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        left: -250px;
+        height: 100%;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+      }
+      .sidebar.active { left: 0; }
+      .menu-toggle { display: block; }
+      .login-container {
+        flex-direction: column;
+        max-width: 400px;
+        height: auto;
+      }
+      .right-panel { display: none; }
+      .left-panel { padding: 2rem; }
+    }
+    @supports not (backdrop-filter: blur(8px)) {
+      body:not(.login-mode)::after { background-color: var(--background-light); }
+      .main-content { background-color: white; }
+    }
+    /* ESTILOS DE MODAL */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal.active { display: flex; }
+    .modal-container {
+      background-color: white;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid #f1f3f5;
+    }
+    .modal-icon {
+      width: 24px;
+      height: 24px;
+      color: var(--primary-color);
+      margin-right: 0.75rem;
+    }
+    .modal-title { font-size: 1.2rem; font-weight: 600; color: var(--secondary-color); }
+    .modal-body { padding: 1.5rem; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-top: 1px solid #f1f3f5;
+    }
+    .modal-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .modal-btn.cancel { background-color: #6c757d; color: white; }
+    .modal-btn.cancel:hover { background-color: #5a6268; }
+    .modal-btn.save { background-color: var(--primary-color); color: #001100; }
+    .modal-btn.save:hover { background-color: #00cc00; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 1.5rem;
+    }
+    .form-group { display: flex; flex-direction: column; }
+    .form-label { font-weight: 500; margin-bottom: 0.5rem; color: var(--secondary-color); }
+    fluent-text-field, fluent-select, input, textarea, select { width: 100%; }
+    /* Estilos para tarjetas de proyectos */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .project-card {
+      background-color: white;
+      border-radius: 8px;
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+      transition: transform 0.2s;
+      position: relative;
+    }
+    .project-card:hover { transform: translateY(-4px); }
+    .card-header {
+      padding: 1rem 1.5rem;
+      background-color: var(--secondary-color);
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-header h3 { font-size: 1.1rem; font-weight: 600; }
+    .card-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background-color: rgba(255,255,255,0.2);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .icon-btn:hover { background-color: rgba(255,255,255,0.3); }
+    .card-body { padding: 1.5rem; }
+    .card-body p { margin-bottom: 0.75rem; color: #212529; }
+    .card-body strong { color: var(--secondary-color); }
+    .card-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid #f1f3f5;
+      display: flex;
+      justify-content: space-around;
+      gap: 0.5rem;
+    }
+    .round-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background-color: #f8f9fa;
+      color: var(--secondary-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      gap: 2px;
+    }
+    .round-btn svg { width: 20px; height: 20px; }
+    .round-btn:hover { background-color: var(--primary-color); color: #001100; }
+  </style>
+</head>
+<body class="login-mode">
+  <!-- SPLASH SCREEN -->
+  <div id="splashScreen">
+    <div class="splash-container">
+      <div class="splash-logo-container">
+        <div class="splash-logo-outer">
+          <div class="splash-logo-inner">DCTI</div>
+        </div>
+      </div>
+      <div class="splash-text-container">
+        <h1 class="splash-title">Gestión de Proyectos</h1>
+        <p class="splash-subtitle">Sistema DCTI</p>
+        <div class="splash-progress">
+          <div class="splash-progress-bar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="loginSection" class="login-container">
+    <div class="left-panel">
+      <div class="login-form">
+        <div class="welcome-text">
+          <h1>SISTEMA DE GESTIÓN DE PROYECTOS</h1>
+          <p>Dirección de Ciencia, Tecnología e Innovación</p>
+        </div>
+        <form id="loginForm">
+          <fluent-text-field id="username" placeholder="Correo Electrónico" required></fluent-text-field>
+          <fluent-text-field id="password" type="password" placeholder="Contraseña" required></fluent-text-field>
+          <button type="submit" class="sign-in-btn">INICIAR SESIÓN</button>
+        </form>
+        <div class="signup-link">
+          <span>¿Problemas para acceder?</span>
+          <fluent-anchor href="#">Contacte al administrador</fluent-anchor>
+        </div>
+      </div>
+    </div>
+    <div class="right-panel">
+      <div class="infinity-text">
+        <h2>DCTI</h2>
+        <p>Dirección de Ciencia, Tecnología e Innovación. Gestión de proyectos.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD (oculto inicialmente) -->
+  <div id="dashboardSection" class="dashboard-container" style="display: none;">
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">GP</div>
+        <div class="sidebar-title">DCTI</div>
+      </div>
+      <nav class="sidebar-menu">
+        <a href="#" class="menu-item active" data-page="dashboard">
+          <svg class="menu-item-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          Dashboard
+        </a>
+        <!-- Gestión Proyectos -->
+        <div class="accordion-menu">
+          <div class="accordion-item">
+            <div class="accordion-header">
+              <div class="accordion-title">
+                <svg class="accordion-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                Gestión Proyectos
+              </div>
+              <svg class="accordion-arrow" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
+            </div>
+            <div class="accordion-content">
+              <div class="accordion-submenu">
+                <a href="#" class="submenu-item" data-page="proyectos">Proyectos</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- POA Configuración -->
+        <div class="accordion-menu">
+          <div class="accordion-item">
+            <div class="accordion-header">
+              <div class="accordion-title">
+                <svg class="accordion-icon" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                </svg>
+                POA Configuración
+              </div>
+              <svg class="accordion-arrow" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M7 10l5 5 5-5z"/>
+              </svg>
+            </div>
+            <div class="accordion-content">
+              <div class="accordion-submenu">
+                <a href="#" class="submenu-item" data-page="poa-tiempo-operativo">Tiempo Operativo</a>
+                <a href="#" class="submenu-item" data-page="poa-objetivo-operativo">Objetivo Operativo</a>
+                <a href="#" class="submenu-item" data-page="poa-metas-operativas">Metas Operativas</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="logout-btn" id="logoutBtn">
+          <svg class="logout-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+          Cerrar Sesión
+        </button>
+      </div>
+    </div>
+    <!-- Main Content -->
+    <div class="main-content">
+      <header class="header">
+        <div style="display: flex; align-items: center; gap: 1rem">
+          <button class="menu-toggle" id="menuToggle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+          </button>
+          <h1 class="header-title" id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="header-actions">
+          <div class="search-bar">
+            <input type="text" class="search-input" placeholder="Buscar...">
+            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          </div>
+          <div class="user-avatar-container">
+            <!-- Aquí se insertará la imagen o el fallback -->
+          </div>
+          <span class="user-name" id="userNameDisplay">Admin DCTI</span>
+        </div>
+      </header>
+      <div class="dashboard-content">
+        <!-- Página dashboard (activa por defecto) -->
+        <div id="dashboardPage" class="page-content active">
+          <div class="stats-container">
+            <div class="stat-card">
+              <div class="stat-header">
+                <div class="stat-title">Total Proyectos</div>
+                <div class="stat-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6 10H6v-2h8v2zm4-4H6v-2h12v2z"/></svg>
+                </div>
+              </div>
+              <div class="stat-value">24</div>
+              <div class="stat-change positive">Activos</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-header">
+                <div class="stat-title">En Ejecución</div>
+                <div class="stat-icon" style="background:#2a9d8f">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                </div>
+              </div>
+              <div class="stat-value">16</div>
+              <div class="stat-change">En progreso</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-header">
+                <div class="stat-title">Prioridad Alta</div>
+                <div class="stat-icon" style="background:#e9c46a">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                </div>
+              </div>
+              <div class="stat-value">8</div>
+              <div class="stat-change">Requieren atención</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-header">
+                <div class="stat-title">Completados</div>
+                <div class="stat-icon" style="background:#264653">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+                </div>
+              </div>
+              <div class="stat-value">6</div>
+              <div class="stat-change positive">Último trimestre</div>
+            </div>
+          </div>
+          <div class="data-container">
+            <div class="chart-container">
+              <h2 class="section-title">Proyectos por mes</h2>
+              <div class="chart-wrapper"><canvas id="ingresosChart"></canvas></div>
+            </div>
+            <div class="recent-activity">
+              <h2 class="section-title">Actividad Reciente</h2>
+              <ul class="activity-list">
+                <li class="activity-item"><div class="activity-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div><div class="activity-content"><div class="activity-title">Nuevo proyecto: Plataforma Educativa</div><div class="activity-time">Hoy, 10:30</div></div></li>
+                <li class="activity-item"><div class="activity-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div><div class="activity-content"><div class="activity-title">Actualización: Sistema de RRHH</div><div class="activity-time">Ayer, 16:20</div></div></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Página PROYECTOS (nueva) -->
+        <div id="proyectosPage" class="page-content">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h2 class="section-title">Proyectos</h2>
+            <button class="add-btn" id="addProyectoBtn" style="background-color: var(--primary-color); color: #001100; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+              Nuevo Proyecto
+            </button>
+          </div>
+          <!-- Contenedor de tarjetas -->
+          <div class="projects-grid" id="proyectosGrid"></div>
+        </div>
+
+        <!-- Página Tiempo Operativo (POA) -->
+        <div id="poa-tiempo-operativoPage" class="page-content">
+          <div class="table-container" style="background: white; border-radius: 8px; padding: 1.5rem; box-shadow: var(--card-shadow);">
+            <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+              <h2 class="table-title" style="font-size: 1.2rem; font-weight: 600; color: var(--secondary-color);">Tiempo Operativo</h2>
+              <div class="table-controls" style="display: flex; gap: 1rem;">
+                <div class="search-table" style="position: relative;">
+                  <input type="text" class="search-table-input" id="poaTiempoSearch" placeholder="Buscar período..." style="padding: 0.5rem 2.5rem 0.5rem 1rem; border: 1px solid #dee2e6; border-radius: 20px;">
+                  <svg class="search-table-icon" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #6c757d;" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                  </svg>
+                </div>
+                <button class="add-btn" id="addPoaTiempoBtn" style="background-color: var(--primary-color); color: #001100; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                  </svg>
+                  Nuevo Período
+                </button>
+              </div>
+            </div>
+            <div class="table-wrapper" style="overflow-x: auto;">
+              <table class="data-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: #f8f9fa;">
+                    <th style="padding: 0.75rem; text-align: left;">Período POA</th>
+                    <th style="padding: 0.75rem; text-align: left;">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="poaTiempoTableBody">
+                  <!-- Los datos se cargarán dinámicamente -->
+                </tbody>
+              </table>
+            </div>
+            <!-- Paginación simple -->
+            <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f1f3f5;">
+              <div class="pagination-info" id="poaTiempoPaginationInfo">Mostrando 0-0 de 0 registros</div>
+              <div class="pagination-controls" style="display: flex; gap: 0.5rem;">
+                <button class="pagination-btn" id="poaTiempoPrevPage" disabled style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                </button>
+                <button class="pagination-btn" id="poaTiempoNextPage" style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Página Objetivo Operativo (POA) -->
+        <div id="poa-objetivo-operativoPage" class="page-content">
+          <div class="table-container" style="background: white; border-radius: 8px; padding: 1.5rem; box-shadow: var(--card-shadow);">
+            <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+              <h2 class="table-title" style="font-size: 1.2rem; font-weight: 600; color: var(--secondary-color);">Objetivo Operativo</h2>
+              <div class="table-controls" style="display: flex; gap: 1rem;">
+                <div class="search-table" style="position: relative;">
+                  <input type="text" class="search-table-input" id="poaObjetivoSearch" placeholder="Buscar objetivo..." style="padding: 0.5rem 2.5rem 0.5rem 1rem; border: 1px solid #dee2e6; border-radius: 20px;">
+                  <svg class="search-table-icon" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #6c757d;" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                  </svg>
+                </div>
+                <button class="add-btn" id="addPoaObjetivoBtn" style="background-color: var(--primary-color); color: #001100; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                  </svg>
+                  Nuevo Objetivo
+                </button>
+              </div>
+            </div>
+            <div class="table-wrapper" style="overflow-x: auto;">
+              <table class="data-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: #f8f9fa;">
+                    <th style="padding: 0.75rem; text-align: left;">Período POA</th>
+                    <th style="padding: 0.75rem; text-align: left;">Objetivo</th>
+                    <th style="padding: 0.75rem; text-align: left;">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="poaObjetivoTableBody">
+                  <!-- Los datos se cargarán dinámicamente -->
+                </tbody>
+              </table>
+            </div>
+            <!-- Paginación simple -->
+            <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f1f3f5;">
+              <div class="pagination-info" id="poaObjetivoPaginationInfo">Mostrando 0-0 de 0 registros</div>
+              <div class="pagination-controls" style="display: flex; gap: 0.5rem;">
+                <button class="pagination-btn" id="poaObjetivoPrevPage" disabled style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                </button>
+                <button class="pagination-btn" id="poaObjetivoNextPage" style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Página Metas Operativas (POA) -->
+        <div id="poa-metas-operativasPage" class="page-content">
+          <div class="table-container" style="background: white; border-radius: 8px; padding: 1.5rem; box-shadow: var(--card-shadow);">
+            <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+              <h2 class="table-title" style="font-size: 1.2rem; font-weight: 600; color: var(--secondary-color);">Metas Operativas</h2>
+              <div class="search-table" style="position: relative;">
+                <input type="text" class="search-table-input" id="poaMetasObjetivoSearch" placeholder="Buscar objetivo..." style="padding: 0.5rem 2.5rem 0.5rem 1rem; border: 1px solid #dee2e6; border-radius: 20px;">
+                <svg class="search-table-icon" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #6c757d;" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="table-wrapper" style="overflow-x: auto;">
+              <table class="data-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="background-color: #f8f9fa;">
+                    <th style="padding: 0.75rem; text-align: left;">Objetivo</th>
+                    <th style="padding: 0.75rem; text-align: left;">Período</th>
+                    <th style="padding: 0.75rem; text-align: left;">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="poaMetasObjetivoTableBody">
+                  <!-- Se llenará con los objetivos y botones -->
+                </tbody>
+              </table>
+            </div>
+            <!-- Paginación para objetivos -->
+            <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f1f3f5;">
+              <div class="pagination-info" id="poaMetasObjetivoPaginationInfo">Mostrando 0-0 de 0 registros</div>
+              <div class="pagination-controls" style="display: flex; gap: 0.5rem;">
+                <button class="pagination-btn" id="poaMetasObjetivoPrevPage" disabled style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                </button>
+                <button class="pagination-btn" id="poaMetasObjetivoNextPage" style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL para Proyectos (Crear/Editar) -->
+  <div class="modal" id="proyectoModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <svg class="modal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6 10H6v-2h8v2zm4-4H6v-2h12v2z"/></svg>
+        <h3 class="modal-title" id="proyectoModalTitle">Nuevo Proyecto</h3>
+      </div>
+      <div class="modal-body">
+        <form id="proyectoForm">
+          <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div class="form-group">
+              <label class="form-label">Nombre del Proyecto *</label>
+              <fluent-text-field id="proyNombre" placeholder="Ej: Sistema de Gestión" required></fluent-text-field>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Objetivo</label>
+              <textarea id="proyObjetivo" rows="3" placeholder="Objetivo principal" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Fecha Inicio</label>
+              <input type="date" id="proyFecIni" class="form-control" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Fecha Fin</label>
+              <input type="date" id="proyFecFin" class="form-control" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Scrum Master / Líder</label>
+              <fluent-text-field id="proyScrum" placeholder="Nombre del líder"></fluent-text-field>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Prioridad</label>
+              <select id="proyPrioridad" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;">
+                <option value="Alta">Alta</option>
+                <option value="Media" selected>Media</option>
+                <option value="Baja">Baja</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Plan Operativo Anual</label>
+              <fluent-text-field id="proyPoa" placeholder="POA 2025"></fluent-text-field>
+            </div>
+          </div>
+          <input type="hidden" id="proyId" value="">
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn cancel" id="cancelProyectoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+        <button class="modal-btn save" id="saveProyectoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL para Tiempo Operativo (Crear/Editar) -->
+  <div class="modal" id="poaTiempoModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <svg class="modal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <h3 class="modal-title" id="poaTiempoModalTitle">Nuevo Período POA</h3>
+      </div>
+      <div class="modal-body">
+        <form id="poaTiempoForm">
+          <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div class="form-group">
+              <label class="form-label">Período POA *</label>
+              <fluent-text-field id="poaPeriodo" placeholder="Ej: 2025" required></fluent-text-field>
+            </div>
+          </div>
+          <input type="hidden" id="poaId" value="">
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn cancel" id="cancelPoaTiempoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+        <button class="modal-btn save" id="savePoaTiempoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL para Objetivo Operativo (Crear/Editar) -->
+  <div class="modal" id="poaObjetivoModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <svg class="modal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <h3 class="modal-title" id="poaObjetivoModalTitle">Nuevo Objetivo Operativo</h3>
+      </div>
+      <div class="modal-body">
+        <form id="poaObjetivoForm">
+          <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div class="form-group">
+              <label class="form-label">Período POA *</label>
+              <select id="poaObjetivoPeriodo" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;" required>
+                <option value="">Seleccione un período</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Objetivo *</label>
+              <textarea id="poaObjetivoTexto" rows="4" placeholder="Descripción del objetivo" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;" required></textarea>
+            </div>
+          </div>
+          <input type="hidden" id="poaObjetivoId" value="">
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn cancel" id="cancelPoaObjetivoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+        <button class="modal-btn save" id="savePoaObjetivoBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL para Meta Operativa (Crear/Editar) -->
+  <div class="modal" id="poaMetaFormModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <svg class="modal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <h3 class="modal-title" id="poaMetaFormModalTitle">Nueva Meta</h3>
+      </div>
+      <div class="modal-body">
+        <form id="poaMetaForm">
+          <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <!-- Campo objetivo (solo lectura) -->
+            <div class="form-group">
+              <label class="form-label">Objetivo</label>
+              <fluent-text-field id="poaMetaObjetivoDisplay" readonly disabled placeholder="Objetivo seleccionado"></fluent-text-field>
+            </div>
+            <!-- Campo oculto para el ID del objetivo -->
+            <input type="hidden" id="poaMetaObjetivoId" value="">
+            
+            <div class="form-group">
+              <label class="form-label">Unidad de Medida *</label>
+              <fluent-text-field id="poaMetaUnidad" placeholder="Ej: horas, personas, etc." required></fluent-text-field>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cantidad *</label>
+              <fluent-text-field id="poaMetaCantidad" placeholder="Ej: 100" required></fluent-text-field>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Porcentaje Meta *</label>
+              <input type="number" id="poaMetaPorcentaje" step="0.01" min="0" max="100" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px;" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Indicador de Resultado</label>
+              <textarea id="poaMetaIndicador" rows="3" placeholder="Descripción del indicador" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;"></textarea>
+            </div>
+          </div>
+          <input type="hidden" id="poaMetaId" value="">
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn cancel" id="cancelPoaMetaFormBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+        <button class="modal-btn save" id="savePoaMetaFormBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL para Tabla de Metas (por objetivo) -->
+  <div class="modal" id="poaMetaTableModal">
+    <div class="modal-container" style="max-width: 800px;">
+      <div class="modal-header">
+        <svg class="modal-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <h3 class="modal-title" id="poaMetaTableModalTitle">Metas del Objetivo</h3>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h4 id="poaMetaTableObjetivoDisplay" style="font-size: 1rem; font-weight: 500; color: var(--secondary-color);"></h4>
+          <button class="add-btn" id="addMetaFromTableBtn" style="background-color: var(--primary-color); color: #001100; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+            </svg>
+            Añadir Meta
+          </button>
+        </div>
+        <div class="table-wrapper" style="overflow-x: auto;">
+          <table class="data-table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+              <tr style="background-color: #f8f9fa;">
+                <th style="padding: 0.75rem; text-align: left;">Unidad</th>
+                <th style="padding: 0.75rem; text-align: left;">Cantidad</th>
+                <th style="padding: 0.75rem; text-align: left;">% Meta</th>
+                <th style="padding: 0.75rem; text-align: left;">Indicador</th>
+                <th style="padding: 0.75rem; text-align: left;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="poaMetaTableBody">
+              <!-- Se llenará con las metas del objetivo -->
+            </tbody>
+          </table>
+        </div>
+        <!-- Paginación para metas (opcional, pero podemos ponerla) -->
+        <div class="pagination-container" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f1f3f5;">
+          <div class="pagination-info" id="poaMetaTablePaginationInfo">Mostrando 0-0 de 0 registros</div>
+          <div class="pagination-controls" style="display: flex; gap: 0.5rem;">
+            <button class="pagination-btn" id="poaMetaTablePrevPage" disabled style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="pagination-btn" id="poaMetaTableNextPage" style="width: 36px; height: 36px; border-radius: 50%; background-color: #f8f9fa; border: none; cursor: pointer;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn cancel" id="closePoaMetaTableBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // App modular en paradigma funcional
+    (function() {
+      // -------------------- Módulo Persistence --------------------
+      const Persistence = (function() {
+        const baseURL = 'http://127.0.0.1:8090'; // Ajusta si es necesario
+        const defaultHeaders = {
+          'Content-Type': 'application/json',
+        };
+
+        const request = async (endpoint, options = {}) => {
+          const url = `${baseURL}${endpoint}`;
+          const headers = { ...defaultHeaders, ...options.headers };
+          try {
+            const response = await fetch(url, { ...options, headers });
+            if (!response.ok) {
+              const error = await response.json().catch(() => ({}));
+              throw new Error(error.message || `Error ${response.status}`);
+            }
+            return await response.json();
+          } catch (error) {
+            console.error('Persistence error:', error);
+            throw error;
+          }
+        };
+
+        const get = (endpoint, headers = {}) => request(endpoint, { method: 'GET', headers });
+        const post = (endpoint, data, headers = {}) => request(endpoint, { method: 'POST', body: JSON.stringify(data), headers });
+        const patch = (endpoint, data, headers = {}) => request(endpoint, { method: 'PATCH', body: JSON.stringify(data), headers });
+        const del = (endpoint, headers = {}) => request(endpoint, { method: 'DELETE', headers });
+
+        // Ping simple
+        const ping = async () => {
+          try {
+            await fetch(`${baseURL}/api/health`, { method: 'HEAD' });
+            return true;
+          } catch {
+            return false;
+          }
+        };
+
+        return { baseURL, get, post, patch, delete: del, ping };
+      })();
+
+      // -------------------- Módulo Services --------------------
+      const AuthService = (function(persistence) {
+        const login = async (email, password) => {
+          const data = await persistence.post('/api/collections/users/auth-with-password', {
+            identity: email,
+            password: password,
+          });
+          // data = { token, record: user }
+          if (data.token && data.record) {
+            localStorage.setItem('authToken', data.token);
+            localStorage.setItem('user', JSON.stringify(data.record));
+          }
+          return data;
+        };
+
+        const logout = () => {
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('user');
+        };
+
+        const getCurrentUser = () => {
+          const userStr = localStorage.getItem('user');
+          return userStr ? JSON.parse(userStr) : null;
+        };
+
+        const getToken = () => localStorage.getItem('authToken');
+
+        const isAuthenticated = () => !!getToken();
+
+        return { login, logout, getCurrentUser, getToken, isAuthenticated };
+      })(Persistence);
+
+      // Servicio para Tiempo Operativo (POA)
+      const PoaTiempoService = (function(persistence) {
+        const collection = '/api/collections/poa_tiempo_operativo/records';
+
+        const getAll = async () => {
+          return await persistence.get(collection);
+        };
+
+        const create = async (data) => {
+          return await persistence.post(collection, data);
+        };
+
+        const update = async (id, data) => {
+          return await persistence.patch(`${collection}/${id}`, data);
+        };
+
+        const remove = async (id) => {
+          return await persistence.delete(`${collection}/${id}`);
+        };
+
+        return { getAll, create, update, delete: remove };
+      })(Persistence);
+
+      // Servicio para Objetivo Operativo (POA)
+      const PoaObjetivoService = (function(persistence) {
+        const collection = '/api/collections/poa_objetivo_operativo/records';
+
+        const getAll = async () => {
+          // Incluir expand para obtener el período relacionado
+          return await persistence.get(`${collection}?expand=periodo_poa`);
+        };
+
+        const create = async (data) => {
+          return await persistence.post(collection, data);
+        };
+
+        const update = async (id, data) => {
+          return await persistence.patch(`${collection}/${id}`, data);
+        };
+
+        const remove = async (id) => {
+          return await persistence.delete(`${collection}/${id}`);
+        };
+
+        return { getAll, create, update, delete: remove };
+      })(Persistence);
+
+      // Servicio para Metas Operativas (POA)
+      const PoaMetaService = (function(persistence) {
+        const collection = '/api/collections/poa_meta_operativo/records';
+
+        const getAll = async (filters = '') => {
+          // Ejemplo: ?filter=(objetivo_operativo='ID')
+          return await persistence.get(`${collection}?expand=objetivo_operativo${filters}`);
+        };
+
+        const create = async (data) => {
+          return await persistence.post(collection, data);
+        };
+
+        const update = async (id, data) => {
+          return await persistence.patch(`${collection}/${id}`, data);
+        };
+
+        const remove = async (id) => {
+          return await persistence.delete(`${collection}/${id}`);
+        };
+
+        return { getAll, create, update, delete: remove };
+      })(Persistence);
+
+      // -------------------- Módulo Router --------------------
+      const Router = (function() {
+        const showLogin = () => {
+          document.getElementById('loginSection').style.display = 'flex';
+          document.getElementById('dashboardSection').style.display = 'none';
+          document.body.classList.add('login-mode');
+          // Limpiar historial para evitar retroceso
+          history.pushState(null, null, location.href);
+        };
+
+        const showDashboard = () => {
+          document.getElementById('loginSection').style.display = 'none';
+          document.getElementById('dashboardSection').style.display = 'flex';
+          document.body.classList.remove('login-mode');
+          // Actualizar datos del usuario
+          const user = AuthService.getCurrentUser();
+          if (user) {
+            const nameDisplay = document.getElementById('userNameDisplay');
+            if (nameDisplay) nameDisplay.textContent = user.name || user.email || 'Usuario';
+            
+            const avatarContainer = document.querySelector('.user-avatar-container');
+            if (avatarContainer) {
+              // Limpiar contenedor
+              avatarContainer.innerHTML = '';
+              
+              if (user.avatar) {
+                // Construir URL de la imagen
+                const imgUrl = `${Persistence.baseURL}/api/files/users/${user.id}/${user.avatar}`;
+                const img = document.createElement('img');
+                img.src = imgUrl;
+                img.alt = 'Avatar';
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.borderRadius = '50%';
+                img.style.objectFit = 'cover';
+                avatarContainer.appendChild(img);
+              } else {
+                // Mostrar iniciales
+                const initials = (user.name || user.email || 'AD').substring(0, 2).toUpperCase();
+                const fallbackDiv = document.createElement('div');
+                fallbackDiv.className = 'user-avatar-fallback';
+                fallbackDiv.textContent = initials;
+                avatarContainer.appendChild(fallbackDiv);
+              }
+            }
+          }
+        };
+
+        const navigateBasedOnAuth = () => {
+          if (AuthService.isAuthenticated()) {
+            showDashboard();
+          } else {
+            showLogin();
+          }
+        };
+
+        return { showLogin, showDashboard, navigateBasedOnAuth };
+      })();
+
+      // -------------------- Módulo Pages --------------------
+      const LoginPage = (function(authService, router) {
+        const loginForm = document.getElementById('loginForm');
+        const usernameField = document.getElementById('username');
+        const passwordField = document.getElementById('password');
+
+        const init = () => {
+          if (!loginForm) return;
+          loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = usernameField.value;
+            const password = passwordField.value;
+            try {
+              await authService.login(email, password);
+              router.showDashboard();
+            } catch (error) {
+              alert('Error al iniciar sesión: ' + error.message);
+            }
+          });
+        };
+
+        return { init };
+      })(AuthService, Router);
+
+      // DashboardPage (logout)
+      const DashboardPage = (function(authService, router) {
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        const init = () => {
+          if (logoutBtn) {
+            logoutBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              authService.logout();
+              router.showLogin();
+              // Prevenir navegación hacia atrás
+              history.pushState(null, null, location.href);
+            });
+          }
+        };
+
+        return { init };
+      })(AuthService, Router); 
+      
+      
+
+      // -------------------- Módulo Applications (utilidades) --------------------
+      const Applications = (function() {
+        let chartInstance = null;
+        
+        // Función de navegación interna
+        const navigateTo = (pageId) => {
+          document.querySelectorAll('.page-content').forEach(page => page.classList.remove('active'));
+          const target = document.getElementById(`${pageId}Page`);
+          if (target) {
+            target.classList.add('active');
+            const titleMap = { 
+              dashboard: 'Dashboard', 
+              proyectos: 'Proyectos',
+              'poa-tiempo-operativo': 'Tiempo Operativo',
+              'poa-objetivo-operativo': 'Objetivo Operativo',
+              'poa-metas-operativas': 'Metas Operativas'
+            };
+            const headerTitle = document.getElementById('pageTitle');
+            if (headerTitle) headerTitle.textContent = titleMap[pageId] || pageId;
+            
+            if (pageId === 'proyectos' && window.proyectosModule) {
+              if (typeof window.proyectosModule.init === 'function') window.proyectosModule.init();
+            }
+            if (pageId === 'poa-tiempo-operativo' && window.poaTiempoPage) {
+              if (typeof window.poaTiempoPage.init === 'function') window.poaTiempoPage.init();
+            }
+            if (pageId === 'poa-objetivo-operativo' && window.poaObjetivoPage) {
+              if (typeof window.poaObjetivoPage.init === 'function') window.poaObjetivoPage.init();
+            }
+            if (pageId === 'poa-metas-operativas' && window.poaMetasPage) {
+              if (typeof window.poaMetasPage.init === 'function') window.poaMetasPage.init();
+            }
+          }
+        };
+
+        const setupNavigation = () => {
+          // Escuchar clics en elementos con data-page
+          document.querySelectorAll('[data-page]').forEach(link => {
+            link.addEventListener('click', (e) => {
+              e.preventDefault();
+              const pageId = link.getAttribute('data-page');
+              navigateTo(pageId);
+            });
+          });
+
+          // Página por defecto
+          if (!document.querySelector('.page-content.active')) {
+            navigateTo('dashboard');
+          }
+        };
+
+        const initChart = () => {
+          const canvas = document.getElementById('ingresosChart');
+          if (!canvas) return;
+          if (chartInstance) chartInstance.destroy();
+          const ctx = canvas.getContext('2d');
+          chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+              datasets: [{
+                label: 'Proyectos 2025',
+                data: [2, 3, 5, 4, 6, 8, 10, 9, 12, 7, 5, 4],
+                backgroundColor: 'rgba(0, 255, 0, 0.1)',
+                borderColor: '#00FF00',
+                borderWidth: 2,
+                tension: 0.3,
+                pointBackgroundColor: '#00FF00',
+                pointBorderColor: '#fff',
+                pointRadius: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        };
+
+        const initAccordions = () => {
+          document.querySelectorAll('.accordion-header').forEach(header => {
+            header.addEventListener('click', () => {
+              const content = header.nextElementSibling;
+              const arrow = header.querySelector('.accordion-arrow');
+              header.classList.toggle('active');
+              content.classList.toggle('active');
+              if (arrow) arrow.classList.toggle('rotated');
+            });
+          });
+        };
+
+        const initMobileMenu = () => {
+          const menuToggle = document.getElementById('menuToggle');
+          const sidebar = document.getElementById('sidebar');
+          if (menuToggle && sidebar) {
+            menuToggle.addEventListener('click', () => {
+              sidebar.classList.toggle('active');
+            });
+          }
+        };
+
+        // Nueva función para inicializar la búsqueda global
+        const initGlobalSearch = () => {
+          const searchInput = document.querySelector('.search-input');
+          if (!searchInput) return;
+
+          // Mapeo de nombres a pageId
+          const nameToId = {
+            'dashboard': 'dashboard',
+            'proyectos': 'proyectos',
+            'tiempo operativo': 'poa-tiempo-operativo',
+            'objetivo operativo': 'poa-objetivo-operativo',
+            'metas operativas': 'poa-metas-operativas'
+          };
+
+          searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+              const query = e.target.value.trim().toLowerCase();
+              if (query === '') return;
+              
+              // Buscar coincidencia exacta o parcial
+              let foundId = null;
+              for (const [name, id] of Object.entries(nameToId)) {
+                if (name.includes(query) || query.includes(name)) {
+                  foundId = id;
+                  break;
+                }
+              }
+              if (foundId) {
+                navigateTo(foundId);
+                e.target.value = ''; // Limpiar después de navegar (opcional)
+              } else {
+                alert('Página no encontrada');
+              }
+            }
+          });
+        };
+
+        // Retornamos todas las funciones públicas
+        return {
+          initChart,
+          initAccordions,
+          initMobileMenu,
+          setupNavigation,
+          initGlobalSearch,
+          navigateTo  // expuesto por si se necesita externamente
+        };
+      })();
+
+      // Módulo de Proyectos (se mantiene igual)
+      const proyectosModule = (() => {
+        let proyectos = [
+          { id: 1, nombre: 'Plataforma Educativa', objetivo: 'Desarrollar sistema de aprendizaje', fecIni: '2025-01-10', fecFin: '2025-06-30', scrum: 'María González', prioridad: 'Alta', poa: 'POA 2025' },
+          { id: 2, nombre: 'Sistema de RRHH', objetivo: 'Gestión de personal', fecIni: '2025-02-01', fecFin: '2025-08-15', scrum: 'Carlos Méndez', prioridad: 'Media', poa: 'POA 2025' },
+          { id: 3, nombre: 'App de Asistencia', objetivo: 'Control de asistencia móvil', fecIni: '2025-03-01', fecFin: '2025-09-01', scrum: 'Ana Torres', prioridad: 'Baja', poa: 'POA 2026' }
+        ];
+
+        const grid = document.getElementById('proyectosGrid');
+        const addBtn = document.getElementById('addProyectoBtn');
+        const modal = document.getElementById('proyectoModal');
+        const modalTitle = document.getElementById('proyectoModalTitle');
+        const idField = document.getElementById('proyId');
+        const nombreField = document.getElementById('proyNombre');
+        const objetivoField = document.getElementById('proyObjetivo');
+        const fecIniField = document.getElementById('proyFecIni');
+        const fecFinField = document.getElementById('proyFecFin');
+        const scrumField = document.getElementById('proyScrum');
+        const prioridadField = document.getElementById('proyPrioridad');
+        const poaField = document.getElementById('proyPoa');
+        const cancelBtn = document.getElementById('cancelProyectoBtn');
+        const saveBtn = document.getElementById('saveProyectoBtn');
+
+        const render = () => {
+          if (!grid) return;
+          grid.innerHTML = '';
+          proyectos.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'project-card';
+            card.innerHTML = `
+              <div class="card-header">
+                <h3>${p.nombre}</h3>
+                <div class="card-actions">
+                  <button class="icon-btn edit-proyecto" data-id="${p.id}" title="Editar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                  </button>
+                  <button class="icon-btn delete-proyecto" data-id="${p.id}" title="Eliminar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <p><strong>Objetivo:</strong> ${p.objetivo || '---'}</p>
+                <p><strong>Inicio:</strong> ${p.fecIni || '---'}  <strong>Fin:</strong> ${p.fecFin || '---'}</p>
+                <p><strong>Scrum Master:</strong> ${p.scrum || '---'}</p>
+                <p><strong>Prioridad:</strong> ${p.prioridad}  <strong>POA:</strong> ${p.poa || '---'}</p>
+              </div>
+              <div class="card-footer">
+                <button class="round-btn" title="Requerimientos" data-id="${p.id}" data-action="req">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4zm2-4h12v2H6zm14 8H4v2h16zm-2 4H6v2h12z"/></svg>
+                  <span>Req</span>
+                </button>
+                <button class="round-btn" title="Módulos" data-id="${p.id}" data-action="mod">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg>
+                  <span>Mod</span>
+                </button>
+                <button class="round-btn" title="Tablero Kanban" data-id="${p.id}" data-action="kanban">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3v18h18V3H3zm5 14H5V7h3v10zm5 0h-3V7h3v10zm5 0h-3V7h3v10z"/></svg>
+                  <span>Kan</span>
+                </button>
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+        };
+
+        const openModal = (title, proyecto = null) => {
+          modalTitle.textContent = title;
+          if (proyecto) {
+            idField.value = proyecto.id;
+            nombreField.value = proyecto.nombre;
+            objetivoField.value = proyecto.objetivo || '';
+            fecIniField.value = proyecto.fecIni || '';
+            fecFinField.value = proyecto.fecFin || '';
+            scrumField.value = proyecto.scrum || '';
+            prioridadField.value = proyecto.prioridad || 'Media';
+            poaField.value = proyecto.poa || '';
+          } else {
+            idField.value = '';
+            nombreField.value = '';
+            objetivoField.value = '';
+            fecIniField.value = '';
+            fecFinField.value = '';
+            scrumField.value = '';
+            prioridadField.value = 'Media';
+            poaField.value = '';
+          }
+          modal.classList.add('active');
+        };
+
+        const closeModal = () => modal.classList.remove('active');
+
+        const saveProyecto = () => {
+          const id = idField.value;
+          const nombre = nombreField.value.trim();
+          if (!nombre) { alert('El nombre es obligatorio'); return; }
+          const nuevo = {
+            id: id ? Number(id) : Date.now(),
+            nombre,
+            objetivo: objetivoField.value.trim(),
+            fecIni: fecIniField.value,
+            fecFin: fecFinField.value,
+            scrum: scrumField.value.trim(),
+            prioridad: prioridadField.value,
+            poa: poaField.value.trim()
+          };
+          if (id) {
+            const index = proyectos.findIndex(p => p.id == id);
+            if (index !== -1) proyectos[index] = nuevo;
+          } else {
+            proyectos.push(nuevo);
+          }
+          closeModal();
+          render();
+        };
+
+        const init = () => {
+          if (!grid) return;
+          render();
+          if (addBtn) addBtn.addEventListener('click', () => openModal('Nuevo Proyecto'));
+          grid.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const id = btn.getAttribute('data-id');
+            if (btn.classList.contains('edit-proyecto')) {
+              const proy = proyectos.find(p => p.id == id);
+              if (proy) openModal('Editar Proyecto', proy);
+            } else if (btn.classList.contains('delete-proyecto')) {
+              if (confirm('¿Eliminar proyecto?')) {
+                proyectos = proyectos.filter(p => p.id != id);
+                render();
+              }
+            } else if (btn.classList.contains('round-btn')) {
+              const accion = btn.getAttribute('data-action');
+              alert(`Acción: ${accion} para proyecto ID ${id}`);
+            }
+          });
+        };
+
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+        if (saveBtn) saveBtn.addEventListener('click', saveProyecto);
+        if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        return { init };
+      })();
+    
+      // Módulo de Página: Tiempo Operativo
+      const poaTiempoPage = (function(service) {
+        // Elementos DOM
+        const tbody = document.getElementById('poaTiempoTableBody');
+        const searchInput = document.getElementById('poaTiempoSearch');
+        const prevBtn = document.getElementById('poaTiempoPrevPage');
+        const nextBtn = document.getElementById('poaTiempoNextPage');
+        const paginationInfo = document.getElementById('poaTiempoPaginationInfo');
+        const addBtn = document.getElementById('addPoaTiempoBtn');
+        const modal = document.getElementById('poaTiempoModal');
+        const modalTitle = document.getElementById('poaTiempoModalTitle');
+        const idField = document.getElementById('poaId');
+        const periodoField = document.getElementById('poaPeriodo');
+        const cancelBtn = document.getElementById('cancelPoaTiempoBtn');
+        const saveBtn = document.getElementById('savePoaTiempoBtn');
+
+        let registros = [];          // Todos los registros obtenidos
+        let currentPage = 1;
+        let pageSize = 5;
+        let searchTerm = '';
+
+        // Cargar datos desde PocketBase
+        const loadData = async () => {
+          try {
+            const response = await service.getAll();
+            registros = response.items || [];  // PocketBase devuelve { items: [...] }
+            currentPage = 1;
+            render();
+          } catch (error) {
+            console.error('Error cargando períodos POA:', error);
+            alert('No se pudieron cargar los datos');
+          }
+        };
+
+        // Filtrar por búsqueda
+        const filteredData = () => {
+          if (!searchTerm) return registros;
+          const term = searchTerm.toLowerCase();
+          return registros.filter(r => 
+            r.periodo_poa.toLowerCase().includes(term)
+          );
+        };
+
+        // Renderizar tabla
+        const render = () => {
+          if (!tbody) return;
+          const filtered = filteredData();
+          const totalItems = filtered.length;
+          const totalPages = Math.ceil(totalItems / pageSize);
+          const start = (currentPage - 1) * pageSize;
+          const end = Math.min(start + pageSize, totalItems);
+          const pageData = filtered.slice(start, end);
+
+          tbody.innerHTML = '';
+          if (pageData.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; padding: 2rem; color: #6c757d;">No hay registros</td></tr>`;
+          } else {
+            pageData.forEach(item => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td style="padding: 0.75rem;">${item.periodo_poa}</td>
+                <td style="padding: 0.75rem;">
+                  <div class="table-actions" style="display: flex; gap: 0.5rem;">
+                    <button class="action-btn edit" data-id="${item.id}" style="background-color: #00FF00; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Editar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    </button>
+                    <button class="action-btn delete" data-id="${item.id}" style="background-color: #7F0000; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Eliminar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    </button>
+                  </div>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          }
+
+          // Actualizar info de paginación
+          if (paginationInfo) {
+            paginationInfo.textContent = `Mostrando ${start + 1}-${end} de ${totalItems} registros`;
+          }
+          if (prevBtn) prevBtn.disabled = currentPage === 1;
+          if (nextBtn) nextBtn.disabled = currentPage === totalPages || totalPages === 0;
+        };
+
+        // Funciones del modal
+        const openModal = (title, registro = null) => {
+          modalTitle.textContent = title;
+          if (registro) {
+            idField.value = registro.id;
+            periodoField.value = registro.periodo_poa;
+          } else {
+            idField.value = '';
+            periodoField.value = '';
+          }
+          modal.classList.add('active');
+        };
+
+        const closeModal = () => modal.classList.remove('active');
+
+        const saveRegistro = async () => {
+          const id = idField.value;
+          const periodo = periodoField.value.trim();
+          if (!periodo) { alert('El período es obligatorio'); return; }
+          try {
+            if (id) {
+              // Actualizar
+              await service.update(id, { periodo_poa: periodo });
+              const index = registros.findIndex(r => r.id == id);
+              if (index !== -1) registros[index].periodo_poa = periodo;
+            } else {
+              // Crear nuevo
+              const nuevo = await service.create({ periodo_poa: periodo });
+              registros.push(nuevo);
+            }
+            closeModal();
+            render();
+          } catch (error) {
+            alert('Error al guardar');
+            console.error(error);
+          }
+        };
+
+        const deleteRegistro = async (id) => {
+          if (!confirm('¿Eliminar período?')) return;
+          try {
+            await service.delete(id);
+            registros = registros.filter(r => r.id != id);
+            render();
+          } catch (error) {
+            alert('Error al eliminar');
+          }
+        };
+
+        // Inicializar eventos y cargar datos
+        const init = () => {
+          // Búsqueda
+          if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+              searchTerm = e.target.value;
+              currentPage = 1;
+              render();
+            });
+          }
+
+          // Paginación
+          if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+              if (currentPage > 1) {
+                currentPage--;
+                render();
+              }
+            });
+          }
+          if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+              const filtered = filteredData();
+              const totalPages = Math.ceil(filtered.length / pageSize);
+              if (currentPage < totalPages) {
+                currentPage++;
+                render();
+              }
+            });
+          }
+
+          // Botón Añadir
+          if (addBtn) {
+            addBtn.addEventListener('click', () => openModal('Nuevo Período POA'));
+          }
+
+          // Delegación en la tabla
+          if (tbody) {
+            tbody.addEventListener('click', (e) => {
+              const btn = e.target.closest('button');
+              if (!btn) return;
+              const id = btn.getAttribute('data-id');
+              if (btn.classList.contains('edit')) {
+                const registro = registros.find(r => r.id == id);
+                if (registro) openModal('Editar Período POA', registro);
+              } else if (btn.classList.contains('delete')) {
+                deleteRegistro(id);
+              }
+            });
+          }
+
+          // Eventos del modal
+          if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+          if (saveBtn) saveBtn.addEventListener('click', saveRegistro);
+          if (modal) {
+            modal.addEventListener('click', (e) => {
+              if (e.target === modal) closeModal();
+            });
+          }
+
+          // Cargar datos
+          loadData();
+        };
+
+        return { init };
+      })(PoaTiempoService);
+
+      // Módulo de Página: Objetivo Operativo
+      const poaObjetivoPage = (function(service, persistence) {
+        // Elementos DOM
+        const tbody = document.getElementById('poaObjetivoTableBody');
+        const searchInput = document.getElementById('poaObjetivoSearch');
+        const prevBtn = document.getElementById('poaObjetivoPrevPage');
+        const nextBtn = document.getElementById('poaObjetivoNextPage');
+        const paginationInfo = document.getElementById('poaObjetivoPaginationInfo');
+        const addBtn = document.getElementById('addPoaObjetivoBtn');
+        const modal = document.getElementById('poaObjetivoModal');
+        const modalTitle = document.getElementById('poaObjetivoModalTitle');
+        const idField = document.getElementById('poaObjetivoId');
+        const periodoSelect = document.getElementById('poaObjetivoPeriodo');
+        const objetivoTextarea = document.getElementById('poaObjetivoTexto');
+        const cancelBtn = document.getElementById('cancelPoaObjetivoBtn');
+        const saveBtn = document.getElementById('savePoaObjetivoBtn');
+
+        let registros = [];
+        let currentPage = 1;
+        let pageSize = 5;
+        let searchTerm = '';
+
+        const loadData = async () => {
+          try {
+            const response = await service.getAll();
+            registros = response.items || [];
+            currentPage = 1;
+            render();
+          } catch (error) {
+            console.error('Error cargando objetivos:', error);
+            alert('No se pudieron cargar los datos');
+          }
+        };
+
+        const filteredData = () => {
+          if (!searchTerm) return registros;
+          const term = searchTerm.toLowerCase();
+          return registros.filter(r => 
+            (r.objetivo && r.objetivo.toLowerCase().includes(term))
+          );
+        };
+
+        const render = () => {
+          if (!tbody) return;
+          const filtered = filteredData();
+          const totalItems = filtered.length;
+          const totalPages = Math.ceil(totalItems / pageSize);
+          const start = (currentPage - 1) * pageSize;
+          const end = Math.min(start + pageSize, totalItems);
+          const pageData = filtered.slice(start, end);
+
+          tbody.innerHTML = '';
+          if (pageData.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 2rem; color: #6c757d;">No hay registros</td></tr>`;
+          } else {
+            pageData.forEach(item => {
+              const periodoNombre = item.expand?.periodo_poa?.periodo_poa || 'N/A';
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td style="padding: 0.75rem;">${periodoNombre}</td>
+                <td style="padding: 0.75rem;">${item.objetivo || ''}</td>
+                <td style="padding: 0.75rem;">
+                  <div class="table-actions" style="display: flex; gap: 0.5rem;">
+                    <button class="action-btn edit" data-id="${item.id}" style="background-color: #00FF00; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Editar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    </button>
+                    <button class="action-btn delete" data-id="${item.id}" style="background-color: #7F0000; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Eliminar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    </button>
+                  </div>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          }
+
+          if (paginationInfo) {
+            paginationInfo.textContent = `Mostrando ${start + 1}-${end} de ${totalItems} registros`;
+          }
+          if (prevBtn) prevBtn.disabled = currentPage === 1;
+          if (nextBtn) nextBtn.disabled = currentPage === totalPages || totalPages === 0;
+        };
+
+        const loadPeriodos = async (selectedId = null) => {
+          try {
+            const response = await persistence.get('/api/collections/poa_tiempo_operativo/records');
+            const periodos = response.items || [];
+            periodoSelect.innerHTML = '<option value="">Seleccione un período</option>';
+            periodos.forEach(p => {
+              const option = document.createElement('option');
+              option.value = p.id;
+              option.textContent = p.periodo_poa;
+              if (selectedId && p.id === selectedId) {
+                option.selected = true;
+              }
+              periodoSelect.appendChild(option);
+            });
+          } catch (error) {
+            console.error('Error cargando períodos:', error);
+          }
+        };
+
+        const openModal = async (title, registro = null) => {
+          modalTitle.textContent = title;
+          await loadPeriodos(registro ? registro.periodo_poa : null);
+          if (registro) {
+            idField.value = registro.id;
+            objetivoTextarea.value = registro.objetivo || '';
+          } else {
+            idField.value = '';
+            objetivoTextarea.value = '';
+          }
+          modal.classList.add('active');
+        };
+
+        const closeModal = () => modal.classList.remove('active');
+
+        const saveRegistro = async () => {
+          const id = idField.value;
+          const periodoId = periodoSelect.value;
+          const objetivo = objetivoTextarea.value.trim();
+          if (!periodoId || !objetivo) {
+            alert('El período y el objetivo son obligatorios');
+            return;
+          }
+          try {
+            const data = { periodo_poa: periodoId, objetivo };
+            if (id) {
+              await service.update(id, data);
+              await loadData();
+            } else {
+              await service.create(data);
+              await loadData();
+            }
+            closeModal();
+          } catch (error) {
+            alert('Error al guardar');
+            console.error(error);
+          }
+        };
+
+        const deleteRegistro = async (id) => {
+          if (!confirm('¿Eliminar objetivo?')) return;
+          try {
+            await service.delete(id);
+            registros = registros.filter(r => r.id != id);
+            render();
+          } catch (error) {
+            alert('Error al eliminar');
+          }
+        };
+
+        const init = () => {
+          if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+              searchTerm = e.target.value;
+              currentPage = 1;
+              render();
+            });
+          }
+
+          if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+              if (currentPage > 1) {
+                currentPage--;
+                render();
+              }
+            });
+          }
+          if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+              const filtered = filteredData();
+              const totalPages = Math.ceil(filtered.length / pageSize);
+              if (currentPage < totalPages) {
+                currentPage++;
+                render();
+              }
+            });
+          }
+
+          if (addBtn) {
+            addBtn.addEventListener('click', () => openModal('Nuevo Objetivo Operativo'));
+          }
+
+          if (tbody) {
+            tbody.addEventListener('click', (e) => {
+              const btn = e.target.closest('button');
+              if (!btn) return;
+              const id = btn.getAttribute('data-id');
+              if (btn.classList.contains('edit')) {
+                const registro = registros.find(r => r.id == id);
+                if (registro) openModal('Editar Objetivo Operativo', registro);
+              } else if (btn.classList.contains('delete')) {
+                deleteRegistro(id);
+              }
+            });
+          }
+
+          if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+          if (saveBtn) saveBtn.addEventListener('click', saveRegistro);
+          if (modal) {
+            modal.addEventListener('click', (e) => {
+              if (e.target === modal) closeModal();
+            });
+          }
+
+          loadData();
+        };
+
+        return { init };
+      })(PoaObjetivoService, Persistence);
+      
+      // Módulo de Página: Metas Operativas
+      const poaMetasPage = (function(objetivoService, metaService, persistence) {
+        // Elementos de la página principal (lista de objetivos)
+        const tbodyObjetivos = document.getElementById('poaMetasObjetivoTableBody');
+        const searchInput = document.getElementById('poaMetasObjetivoSearch');
+        const prevBtnObj = document.getElementById('poaMetasObjetivoPrevPage');
+        const nextBtnObj = document.getElementById('poaMetasObjetivoNextPage');
+        const paginationInfoObj = document.getElementById('poaMetasObjetivoPaginationInfo');
+
+        // Elementos del modal de formulario de meta
+        const formModal = document.getElementById('poaMetaFormModal');
+        const formModalTitle = document.getElementById('poaMetaFormModalTitle');
+        const formObjetivoDisplay = document.getElementById('poaMetaObjetivoDisplay');
+        const formObjetivoId = document.getElementById('poaMetaObjetivoId');
+        const formUnidad = document.getElementById('poaMetaUnidad');
+        const formCantidad = document.getElementById('poaMetaCantidad');
+        const formPorcentaje = document.getElementById('poaMetaPorcentaje');
+        const formIndicador = document.getElementById('poaMetaIndicador');
+        const formId = document.getElementById('poaMetaId');
+        const cancelFormBtn = document.getElementById('cancelPoaMetaFormBtn');
+        const saveFormBtn = document.getElementById('savePoaMetaFormBtn');
+
+        // Elementos del modal de tabla de metas
+        const tableModal = document.getElementById('poaMetaTableModal');
+        const tableObjetivoDisplay = document.getElementById('poaMetaTableObjetivoDisplay');
+        const tableBody = document.getElementById('poaMetaTableBody');
+        const addMetaFromTableBtn = document.getElementById('addMetaFromTableBtn');
+        const closeTableBtn = document.getElementById('closePoaMetaTableBtn');
+        const tablePrevBtn = document.getElementById('poaMetaTablePrevPage');
+        const tableNextBtn = document.getElementById('poaMetaTableNextPage');
+        const tablePaginationInfo = document.getElementById('poaMetaTablePaginationInfo');
+
+        // Variables de estado
+        let objetivos = [];
+        let currentPageObj = 1;
+        let pageSizeObj = 5;
+        let searchTermObj = '';
+
+        // Estado para el modal de tabla
+        let currentObjetivoId = null;
+        let currentObjetivoNombre = '';
+        let metasDelObjetivo = [];
+        let currentPageMeta = 1;
+        let pageSizeMeta = 5;
+
+        // --- Funciones para cargar objetivos ---
+        const loadObjetivos = async () => {
+          try {
+            const response = await persistence.get('/api/collections/poa_objetivo_operativo/records?expand=periodo_poa&perPage=100');
+            objetivos = response.items || [];
+            currentPageObj = 1;
+            await renderObjetivos();
+          } catch (error) {
+            console.error('Error cargando objetivos:', error);
+            alert('No se pudieron cargar los objetivos');
+          }
+        };
+
+        const filteredObjetivos = () => {
+          if (!searchTermObj) return objetivos;
+          const term = searchTermObj.toLowerCase();
+          return objetivos.filter(obj => 
+            (obj.objetivo && obj.objetivo.toLowerCase().includes(term))
+          );
+        };
+
+        const renderObjetivos = async () => {
+          if (!tbodyObjetivos) return;
+          const filtered = filteredObjetivos();
+          const totalItems = filtered.length;
+          const totalPages = Math.ceil(totalItems / pageSizeObj);
+          const start = (currentPageObj - 1) * pageSizeObj;
+          const end = Math.min(start + pageSizeObj, totalItems);
+          const pageData = filtered.slice(start, end);
+
+          // Para cada objetivo, verificar si tiene metas (consultando la colección)
+          const objetivosConMetas = await Promise.all(pageData.map(async (obj) => {
+            try {
+              const res = await persistence.get(`/api/collections/poa_meta_operativo/records?filter=(objetivo_operativo='${obj.id}')&perPage=1`);
+              const tieneMetas = res.items && res.items.length > 0;
+              return { ...obj, tieneMetas };
+            } catch {
+              return { ...obj, tieneMetas: false };
+            }
+          }));
+
+          tbodyObjetivos.innerHTML = '';
+          if (objetivosConMetas.length === 0) {
+            tbodyObjetivos.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 2rem; color: #6c757d;">No hay objetivos</td></tr>`;
+          } else {
+            objetivosConMetas.forEach(obj => {
+              const periodoNombre = obj.expand?.periodo_poa?.periodo_poa || 'N/A';
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td style="padding: 0.75rem;">${obj.objetivo || ''}</td>
+                <td style="padding: 0.75rem;">${periodoNombre}</td>
+                <td style="padding: 0.75rem;">
+                  <div class="table-actions" style="display: flex; gap: 0.5rem;">
+                    <button class="action-btn add-meta" data-id="${obj.id}" data-nombre="${obj.objetivo}" style="background-color: var(--primary-color); color: #001100; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Añadir meta">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    </button>
+                    ${obj.tieneMetas ? `
+                      <button class="action-btn view-metas" data-id="${obj.id}" data-nombre="${obj.objetivo}" style="background-color: #2a9d8f; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Ver metas">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                      </button>
+                    ` : ''}
+                  </div>
+                </td>
+              `;
+              tbodyObjetivos.appendChild(tr);
+            });
+          }
+
+          paginationInfoObj.textContent = `Mostrando ${start + 1}-${end} de ${totalItems} registros`;
+          if (prevBtnObj) prevBtnObj.disabled = currentPageObj === 1;
+          if (nextBtnObj) nextBtnObj.disabled = currentPageObj === totalPages || totalPages === 0;
+        };
+
+        // --- Funciones para manejo de metas de un objetivo ---
+        const loadMetasDeObjetivo = async (objetivoId) => {
+          try {
+            const response = await metaService.getAll(`&filter=(objetivo_operativo='${objetivoId}')`);
+            metasDelObjetivo = response.items || [];
+            currentPageMeta = 1;
+            renderMetas();
+          } catch (error) {
+            console.error('Error cargando metas:', error);
+            metasDelObjetivo = [];
+            renderMetas();
+          }
+        };
+
+        const renderMetas = () => {
+          if (!tableBody) return;
+          const start = (currentPageMeta - 1) * pageSizeMeta;
+          const end = Math.min(start + pageSizeMeta, metasDelObjetivo.length);
+          const pageData = metasDelObjetivo.slice(start, end);
+
+          tableBody.innerHTML = '';
+          if (pageData.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #6c757d;">No hay metas para este objetivo</td></tr>`;
+          } else {
+            pageData.forEach(meta => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td style="padding: 0.75rem;">${meta.unidad_medida || ''}</td>
+                <td style="padding: 0.75rem;">${meta.cantidad || ''}</td>
+                <td style="padding: 0.75rem;">${meta.porcentaje_meta !== undefined ? meta.porcentaje_meta : ''}</td>
+                <td style="padding: 0.75rem;">${meta.indicador_resultado || ''}</td>
+                <td style="padding: 0.75rem;">
+                  <div class="table-actions" style="display: flex; gap: 0.5rem;">
+                    <button class="action-btn edit-meta" data-id="${meta.id}" style="background-color: #2a9d8f; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Editar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    </button>
+                    <button class="action-btn delete-meta" data-id="${meta.id}" style="background-color: #e63946; color: white; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer;" title="Eliminar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                    </button>
+                  </div>
+                </td>
+              `;
+              tableBody.appendChild(tr);
+            });
+          }
+          tablePaginationInfo.textContent = `Mostrando ${start + 1}-${end} de ${metasDelObjetivo.length} registros`;
+          if (tablePrevBtn) tablePrevBtn.disabled = currentPageMeta === 1;
+          if (tableNextBtn) tableNextBtn.disabled = currentPageMeta === Math.ceil(metasDelObjetivo.length / pageSizeMeta) || metasDelObjetivo.length === 0;
+        };
+
+        // --- Funciones de modales ---
+        const openFormModal = (title, objetivoId, objetivoNombre, metaData = null) => {
+          formModalTitle.textContent = title;
+          formObjetivoDisplay.value = objetivoNombre;
+          formObjetivoId.value = objetivoId;
+          if (metaData) {
+            formId.value = metaData.id || '';
+            formUnidad.value = metaData.unidad_medida || '';
+            formCantidad.value = metaData.cantidad || '';
+            // Usamos nullish coalescing para permitir 0
+            formPorcentaje.value = metaData.porcentaje_meta !== undefined && metaData.porcentaje_meta !== null ? metaData.porcentaje_meta : '';
+            formIndicador.value = metaData.indicador_resultado || '';
+          } else {
+            formId.value = '';
+            formUnidad.value = '';
+            formCantidad.value = '';
+            formPorcentaje.value = '';
+            formIndicador.value = '';
+          }
+          formModal.classList.add('active');
+        };
+
+        const closeFormModal = () => {
+          formModal.classList.remove('active');
+        };
+
+        const openTableModal = async (objetivoId, objetivoNombre) => {
+          currentObjetivoId = objetivoId;
+          currentObjetivoNombre = objetivoNombre;
+          tableObjetivoDisplay.textContent = `Objetivo: ${objetivoNombre}`;
+          await loadMetasDeObjetivo(objetivoId);
+          tableModal.classList.add('active');
+        };
+
+        const closeTableModal = () => {
+          tableModal.classList.remove('active');
+          currentObjetivoId = null;
+          currentObjetivoNombre = '';
+          metasDelObjetivo = [];
+        };
+
+        // --- CRUD de metas ---
+        const saveMeta = async () => {
+          const objetivoId = formObjetivoId.value;
+          const unidad = formUnidad.value.trim();
+          const cantidad = formCantidad.value.trim();
+          const porcentaje = parseFloat(formPorcentaje.value);
+          const indicador = formIndicador.value.trim();
+          const id = formId.value;
+
+          // Validaciones
+          if (!objetivoId) {
+            alert('Error: No se ha seleccionado un objetivo. Por favor, cierre el formulario y vuelva a intentarlo.');
+            return;
+          }
+          if (!unidad) {
+            alert('La unidad de medida es obligatoria');
+            return;
+          }
+          if (!cantidad) {
+            alert('La cantidad es obligatoria');
+            return;
+          }
+          if (isNaN(porcentaje)) {
+            alert('El porcentaje debe ser un número válido');
+            return;
+          }
+
+          const data = {
+            objetivo_operativo: objetivoId,
+            unidad_medida: unidad,
+            cantidad: cantidad,
+            porcentaje_meta: porcentaje,
+            indicador_resultado: indicador || ''
+          };
+
+          try {
+            if (id) {
+              await metaService.update(id, data);
+            } else {
+              await metaService.create(data);
+            }
+            closeFormModal();
+            // Si estábamos viendo una tabla (currentObjetivoId no es null), recargamos y reabrimos la tabla
+            if (currentObjetivoId) {
+              await loadMetasDeObjetivo(currentObjetivoId);
+              openTableModal(currentObjetivoId, currentObjetivoNombre);
+            } else {
+              // Si no hay contexto de tabla (se añadió desde la lista principal), recargar la lista de objetivos
+              await loadObjetivos();
+            }
+          } catch (error) {
+            alert('Error al guardar la meta');
+            console.error(error);
+          }
+        };
+
+        const deleteMeta = async (metaId) => {
+          if (!confirm('¿Eliminar esta meta?')) return;
+          try {
+            await metaService.delete(metaId);
+            await loadMetasDeObjetivo(currentObjetivoId);
+            renderMetas(); // loadMetas ya llama a render, pero por si acaso
+          } catch (error) {
+            alert('Error al eliminar');
+            console.error(error);
+          }
+        };
+
+        // --- Inicialización y eventos ---
+        const init = () => {
+          // Eventos de búsqueda y paginación de objetivos
+          if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+              searchTermObj = e.target.value;
+              currentPageObj = 1;
+              renderObjetivos();
+            });
+          }
+          if (prevBtnObj) {
+            prevBtnObj.addEventListener('click', () => {
+              if (currentPageObj > 1) {
+                currentPageObj--;
+                renderObjetivos();
+              }
+            });
+          }
+          if (nextBtnObj) {
+            nextBtnObj.addEventListener('click', () => {
+              const filtered = filteredObjetivos();
+              const totalPages = Math.ceil(filtered.length / pageSizeObj);
+              if (currentPageObj < totalPages) {
+                currentPageObj++;
+                renderObjetivos();
+              }
+            });
+          }
+
+          // Delegación en tabla de objetivos
+          if (tbodyObjetivos) {
+            tbodyObjetivos.addEventListener('click', (e) => {
+              const btn = e.target.closest('button');
+              if (!btn) return;
+              const objetivoId = btn.getAttribute('data-id');
+              const objetivoNombre = btn.getAttribute('data-nombre');
+              if (btn.classList.contains('add-meta')) {
+                // Abrir modal de formulario para nueva meta (sin contexto de tabla)
+                // Guardamos el objetivo actual para saber a dónde volver después de guardar
+                currentObjetivoId = objetivoId;
+                currentObjetivoNombre = objetivoNombre;
+                openFormModal('Nueva Meta', objetivoId, objetivoNombre);
+              } else if (btn.classList.contains('view-metas')) {
+                // Abrir modal de tabla de metas
+                openTableModal(objetivoId, objetivoNombre);
+              }
+            });
+          }
+
+          // Eventos del modal de formulario
+          if (cancelFormBtn) {
+            cancelFormBtn.addEventListener('click', () => {
+              closeFormModal();
+              // Si había un contexto de tabla abierto, lo reabrimos
+              if (currentObjetivoId) {
+                openTableModal(currentObjetivoId, currentObjetivoNombre);
+              }
+            });
+          }
+          if (saveFormBtn) {
+            saveFormBtn.addEventListener('click', saveMeta);
+          }
+
+          // Eventos del modal de tabla
+          if (closeTableBtn) {
+            closeTableBtn.addEventListener('click', closeTableModal);
+          }
+          if (addMetaFromTableBtn) {
+            addMetaFromTableBtn.addEventListener('click', () => {
+              if (currentObjetivoId) {
+                // Cerramos la tabla temporalmente y abrimos el formulario
+                tableModal.classList.remove('active'); // no usamos closeTableModal para no perder currentObjetivoId
+                openFormModal('Nueva Meta', currentObjetivoId, currentObjetivoNombre);
+              }
+            });
+          }
+          // Paginación en tabla de metas
+          if (tablePrevBtn) {
+            tablePrevBtn.addEventListener('click', () => {
+              if (currentPageMeta > 1) {
+                currentPageMeta--;
+                renderMetas();
+              }
+            });
+          }
+          if (tableNextBtn) {
+            tableNextBtn.addEventListener('click', () => {
+              const totalPages = Math.ceil(metasDelObjetivo.length / pageSizeMeta);
+              if (currentPageMeta < totalPages) {
+                currentPageMeta++;
+                renderMetas();
+              }
+            });
+          }
+          // Delegación en tabla de metas (editar/eliminar)
+          if (tableBody) {
+            tableBody.addEventListener('click', (e) => {
+              const btn = e.target.closest('button');
+              if (!btn) return;
+              const metaId = btn.getAttribute('data-id');
+              if (btn.classList.contains('edit-meta')) {
+                const meta = metasDelObjetivo.find(m => m.id == metaId);
+                if (meta) {
+                  // Cerramos la tabla y abrimos formulario con los datos de la meta
+                  tableModal.classList.remove('active');
+                  // Importante: el objetivo_id de la meta puede ser diferente al currentObjetivoId? No, debería ser el mismo.
+                  openFormModal('Editar Meta', meta.objetivo_operativo, currentObjetivoNombre, meta);
+                }
+              } else if (btn.classList.contains('delete-meta')) {
+                deleteMeta(metaId);
+              }
+            });
+          }
+
+          // Cargar datos iniciales
+          loadObjetivos();
+        };
+
+        return { init };
+      })(PoaObjetivoService, PoaMetaService, Persistence);
+
+      // Exponer proyectosModule globalmente
+      window.proyectosModule = proyectosModule;
+      // Exponer globalmente para que setupNavigation lo use
+      window.poaTiempoPage = poaTiempoPage;
+      // Exponer globalmente
+      window.poaObjetivoPage = poaObjetivoPage;
+      // Exponer globalmente
+      window.poaMetasPage = poaMetasPage;      
+
+      // -------------------- Módulo Init --------------------
+      const Init = (function(persistence, router, loginPage, dashboardPage, apps) {
+        const splash = document.getElementById('splashScreen');
+
+        const checkBackendAndStart = async () => {
+          // Esperar a que el backend responda (ping cada 500ms, máximo 10 intentos)
+          console.log(apps)
+          let connected = false;
+          for (let i = 0; i < 10; i++) {
+            connected = await persistence.ping();
+            if (connected) break;
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+          if (!connected) {
+            alert('No se pudo conectar con el servidor. Verifica que PocketBase esté corriendo en http://127.0.0.1:8090');
+          }
+          // Ocultar splash
+          if (splash) {
+            splash.classList.add('fade-out');
+            setTimeout(() => {
+              if (splash) splash.style.display = 'none';
+            }, 500);
+          }
+          // Inicializar UI común
+          apps.initAccordions();
+          apps.initMobileMenu();
+          apps.setupNavigation();
+          apps.initChart();
+          apps.initGlobalSearch();
+          // Navegar según autenticación
+          router.navigateBasedOnAuth();
+          // Inicializar páginas
+          loginPage.init();
+          dashboardPage.init();
+        };
+
+        const start = () => {
+          checkBackendAndStart();
+        };
+
+        return { start };
+      })(Persistence, Router, LoginPage, DashboardPage, Applications);
+
+      // Arrancar la aplicación
+      Init.start();
+    })();
+  </script>
+</body>
+</html>
